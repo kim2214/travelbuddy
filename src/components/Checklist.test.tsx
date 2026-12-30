@@ -13,6 +13,12 @@ vi.mock("../lib/countryPreference", () => ({
   saveSelectedCountry: vi.fn(),
 }));
 vi.mock("../lib/geo", () => ({ detectCountryByGPS: vi.fn() }));
+// TDS 확인 창은 테스트 환경(jsdom)에서 닫힐 때 오류가 나서, 사용자의 선택만 흉내 내요.
+const { openConfirm } = vi.hoisted(() => ({ openConfirm: vi.fn() }));
+vi.mock("@toss/tds-mobile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@toss/tds-mobile")>()),
+  useDialog: () => ({ openConfirm }),
+}));
 
 import { ThemeProvider } from "@toss/tds-mobile";
 
@@ -64,5 +70,28 @@ describe("<Checklist />", () => {
     await userEvent.click(label);
 
     await waitFor(() => expect(checkbox).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("체크 모두 풀기는 확인을 받은 뒤 체크를 모두 푼다", async () => {
+    renderChecklist();
+
+    const label = await screen.findByText("여권 (유효기간 6개월 이상)");
+    const checkbox = screen.getByRole("checkbox", { name: "여권 (유효기간 6개월 이상)" });
+    // 체크한 항목이 없으면 버튼을 보여주지 않아요.
+    expect(screen.queryByText("체크 모두 풀기")).not.toBeInTheDocument();
+
+    await userEvent.click(label);
+    await waitFor(() => expect(checkbox).toHaveAttribute("aria-checked", "true"));
+
+    // 취소하면 그대로 둬요.
+    openConfirm.mockResolvedValueOnce(false);
+    await userEvent.click(screen.getByText("체크 모두 풀기"));
+    await waitFor(() => expect(openConfirm).toHaveBeenCalledTimes(1));
+    expect(checkbox).toHaveAttribute("aria-checked", "true");
+
+    openConfirm.mockResolvedValueOnce(true);
+    await userEvent.click(screen.getByText("체크 모두 풀기"));
+    await waitFor(() => expect(checkbox).toHaveAttribute("aria-checked", "false"));
+    expect(screen.queryByText("체크 모두 풀기")).not.toBeInTheDocument();
   });
 });

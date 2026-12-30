@@ -29,6 +29,8 @@ interface UseChecklistResult {
   toggle: (id: string) => void;
   addCustom: (label: string) => void;
   removeCustom: (id: string) => void;
+  /** 체크를 모두 풀어요. 직접 추가한 항목은 그대로 둬요. (같은 여행지를 다시 준비할 때) */
+  uncheckAll: () => void;
 }
 
 const EMPTY_STATE: ChecklistState = { checkedIds: [], customItems: [], nextSeq: 0 };
@@ -137,6 +139,10 @@ export function useChecklist(countryCode: string): UseChecklistResult {
     [state, persist],
   );
 
+  const uncheckAll = useCallback(() => {
+    persist({ ...state, checkedIds: [] });
+  }, [state, persist]);
+
   return {
     rows,
     checkedCount,
@@ -146,5 +152,6 @@ export function useChecklist(countryCode: string): UseChecklistResult {
     toggle,
     addCustom,
     removeCustom,
+    uncheckAll,
   };
 }

@@ -1,7 +1,16 @@
 // 국가별 준비물 체크리스트.
 // 프리셋 + 사용자 커스텀 항목을 체크/추가/삭제하고, 진행률을 보여줘요. 상태는 Storage에 영속돼요.
 
-import { Button, Checkbox, ListRow, ProgressBar, Text, TextField } from "@toss/tds-mobile";
+import {
+  Button,
+  Checkbox,
+  ListRow,
+  ProgressBar,
+  Text,
+  TextButton,
+  TextField,
+  useDialog,
+} from "@toss/tds-mobile";
 import { adaptive } from "@toss/tds-colors";
 import { useEffect, useRef, useState } from "react";
 
@@ -25,9 +34,34 @@ const ENTRY_INFO_NOTICE = `입국 서류는 ${verifiedYear}년 ${Number(verified
 
 export function Checklist() {
   const { country } = useCountry();
-  const { rows, checkedCount, totalCount, progress, loading, toggle, addCustom, removeCustom } =
-    useChecklist(country.code);
+  const {
+    rows,
+    checkedCount,
+    totalCount,
+    progress,
+    loading,
+    toggle,
+    addCustom,
+    removeCustom,
+    uncheckAll,
+  } = useChecklist(country.code);
+  const { openConfirm } = useDialog();
   const [newItem, setNewItem] = useState("");
+
+  // 같은 여행지를 다시 준비할 때 체크를 한 번에 풀어요. 하나씩 다시 체크해야 해서 먼저 확인해요.
+  const handleUncheckAll = async () => {
+    const confirmed = await openConfirm({
+      title: "체크를 모두 풀까요?",
+      description: "직접 추가한 항목은 그대로 남아요.",
+      confirmButton: "모두 풀기",
+      cancelButton: "취소",
+    });
+    if (!confirmed) {
+      return;
+    }
+    uncheckAll();
+    logEvent("checklist_uncheck_all", { country: country.code });
+  };
 
   const handleAdd = () => {
     const trimmed = newItem.trim();
@@ -195,6 +229,15 @@ export function Checklist() {
           );
         })}
       </div>
+
+      {/* 체크 모두 풀기 (다음 여행 준비용) */}
+      {checkedCount > 0 && (
+        <div style={{ display: "flex", justifyContent: "flex-end", padding: "8px 24px 0" }}>
+          <TextButton size="small" variant="clear" onClick={() => void handleUncheckAll()}>
+            체크 모두 풀기
+          </TextButton>
+        </div>
+      )}
 
       {/* 커스텀 항목 추가 */}
       <div

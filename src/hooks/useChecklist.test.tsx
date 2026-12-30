@@ -131,6 +131,21 @@ describe("useChecklist", () => {
     expect(custom?.checked).toBe(true);
   });
 
+  it("uncheckAll이 체크만 풀고 직접 추가한 항목은 남긴다", async () => {
+    const { result } = await renderChecklist();
+
+    act(() => result.current.addCustom("보조 배터리"));
+    act(() => result.current.toggle("passport"));
+    act(() => result.current.toggle(result.current.rows.find((r) => r.custom)!.id));
+    expect(result.current.checkedCount).toBe(2);
+
+    act(() => result.current.uncheckAll());
+
+    expect(result.current.checkedCount).toBe(0);
+    expect(result.current.rows.find((r) => r.custom)?.label).toBe("보조 배터리");
+    expect(JSON.parse(setItem.mock.lastCall![1] as string).checkedIds).toEqual([]);
+  });
+
   it("국가가 바뀐 직후에도 이전 국가의 체크 상태를 보여주지 않는다", async () => {
     getItem.mockImplementation(async (key: string) =>
       key === "checklist_JP_v1"
