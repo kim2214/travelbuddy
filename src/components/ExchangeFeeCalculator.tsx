@@ -1,7 +1,7 @@
 // 실제 환전 금액 계산기.
 // 환율 계산기는 시장 평균 환율만 보여줘서 실제 환전 금액과 차이가 나요. 받을 외화 금액에
 // 은행 수수료율과 우대율을 반영해, 실제로 필요한 원화와 수수료를 가늠하게 해줘요.
-// 수수료율은 은행·시기마다 달라서 대략적인 기본값을 넣어 두고 직접 고칠 수 있게 해요.
+// 수수료율은 은행·시기마다 달라서 은행 고시를 참고한 기본값을 넣어 두고 직접 고칠 수 있게 해요.
 // 여행지가 바뀌면 통화·기본 수수료율이 달라지므로 ExchangeScreen에서 key로 리마운트해요.
 
 import { SegmentedControl, Text, TextField } from "@toss/tds-mobile";
@@ -119,7 +119,7 @@ export function ExchangeFeeCalculator() {
           placeholder="예) 1.75"
           value={spreadInput}
           inputMode="decimal"
-          help={`${cur} 현찰 기준 대략적인 값이에요 · 은행마다 달라요`}
+          help={`${cur} 현찰 살 때 기준 대략적인 값이에요 · 은행마다 달라요`}
           onChange={(e) => setSpreadInput(sanitizeRateInput(e.target.value))}
         />
 
