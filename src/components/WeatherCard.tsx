@@ -8,7 +8,7 @@ import { useEffect, type CSSProperties } from "react";
 
 import { logImpression } from "../lib/analytics";
 import { parseDateString } from "../lib/departureDate";
-import { weatherInfoFor, type DailyForecast } from "../lib/weather";
+import { staleHoursOf, weatherInfoFor, type DailyForecast } from "../lib/weather";
 import { WEATHER_CITY_BY_COUNTRY } from "../data/weatherCities";
 import { useCountry } from "../context/CountryContext";
 import { useIsTabActive } from "../context/tabActiveContext";
@@ -74,6 +74,8 @@ export function WeatherCard() {
   const current = weatherInfoFor(weather.currentCode);
   const today = weather.daily[0];
   const note = rainNote(weather.daily);
+  // 최신 날씨를 못 받아 저장된 날씨를 보여주는 중이면 얼마나 지난 정보인지 알려요.
+  const staleHours = staleHoursOf(weather);
 
   return (
     <div style={containerStyle}>
@@ -175,7 +177,7 @@ export function WeatherCard() {
         color={adaptive.grey400}
         style={{ display: "block", textAlign: "right", marginTop: 10 }}
       >
-        Open-Meteo 제공
+        {staleHours != null ? `${staleHours}시간 전 날씨예요 · ` : ""}Open-Meteo 제공
       </Text>
     </div>
   );

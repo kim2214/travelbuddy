@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fetchWeather, weatherInfoFor, weatherUrlFor, type Weather } from "./weather";
+import {
+  fetchWeather,
+  staleHoursOf,
+  weatherInfoFor,
+  weatherUrlFor,
+  type Weather,
+} from "./weather";
 
 vi.mock("@apps-in-toss/web-framework", () => ({
   Storage: { getItem: vi.fn(), setItem: vi.fn() },
@@ -121,6 +127,21 @@ describe("fetchWeather", () => {
     await expect(fetchWeather("JP", NOW)).resolves.toEqual(stale);
   });
 
+  it("요청이 실패해도 너무 오래된(6시간 이상) 캐시는 쓰지 않는다", async () => {
+    const old: Weather = {
+      currentTemp: 20,
+      currentCode: 0,
+      daily: [
+        { date: "2026-08-10", weatherCode: 0, tempMax: 25, tempMin: 18, rainProbability: 0 },
+      ],
+      fetchedAt: NOW - 7 * HOUR,
+    };
+    getItem.mockResolvedValue(JSON.stringify(old));
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+
+    await expect(fetchWeather("JP", NOW)).resolves.toBeNull();
+  });
+
   it("요청 실패에 캐시도 없으면 null을 반환한다", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
 
@@ -135,5 +156,23 @@ describe("fetchWeather", () => {
 
     await expect(fetchWeather("JP", NOW)).resolves.toBeNull();
     expect(setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("staleHoursOf", () => {
+  const weather = (fetchedAt: number): Weather => ({
+    currentTemp: 20,
+    currentCode: 0,
+    daily: [{ date: "2026-08-18", weatherCode: 0, tempMax: 25, tempMin: 18, rainProbability: 0 }],
+    fetchedAt,
+  });
+
+  it("신선한 날씨는 null이다", () => {
+    expect(staleHoursOf(weather(NOW - HOUR / 2), NOW)).toBeNull();
+  });
+
+  it("만료된 날씨는 지난 시간을 시간 단위로 돌려준다", () => {
+    expect(staleHoursOf(weather(NOW - HOUR), NOW)).toBe(1);
+    expect(staleHoursOf(weather(NOW - 3.5 * HOUR), NOW)).toBe(3);
   });
 });

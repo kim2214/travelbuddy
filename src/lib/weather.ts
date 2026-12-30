@@ -8,6 +8,9 @@ import { WEATHER_CITY_BY_COUNTRY } from "../data/weatherCities";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1시간
+// 요청이 실패했을 때 만료된 캐시로 폴백하는 한계. 이보다 오래된 예보는 첫 칸("오늘")이
+// 실제 오늘과 어긋나고 현재 기온도 의미가 없어서, 틀린 정보를 보여주느니 위젯을 숨겨요.
+const MAX_STALE_MS = 6 * 60 * 60 * 1000; // 6시간
 
 export interface DailyForecast {
   /** 현지 기준 날짜 (YYYY-MM-DD) */
@@ -196,7 +199,7 @@ async function writeCache(countryCode: string, weather: Weather): Promise<void> 
  * 국가 대표 도시의 날씨를 가져와요.
  * 1) 1시간 이내 캐시가 있으면 그대로 사용
  * 2) 없으면 API 호출 → 성공 시 캐시 갱신
- * 3) 실패하면 오래된 캐시라도 폴백, 그것도 없으면 null (위젯 숨김)
+ * 3) 실패하면 6시간 이내의 만료된 캐시로 폴백, 그것도 없으면 null (위젯 숨김)
  */
 export async function fetchWeather(
   countryCode: string,
@@ -208,12 +211,10 @@ export async function fetchWeather(
   }
 
   const cached = await readCache(countryCode);
-  if (cached != null) {
-    const age = now - cached.fetchedAt;
-    // age가 음수면(기기 시계 역행 등) 신선하다고 오판하지 않고 새로 받아요.
-    if (age >= 0 && age < CACHE_TTL_MS) {
-      return cached;
-    }
+  // age가 음수면(기기 시계 역행 등) 신선하다고 오판하지 않고 새로 받아요.
+  const age = cached == null ? null : now - cached.fetchedAt;
+  if (cached != null && age != null && age >= 0 && age < CACHE_TTL_MS) {
+    return cached;
   }
 
   try {
@@ -228,7 +229,19 @@ export async function fetchWeather(
     await writeCache(countryCode, weather);
     return weather;
   } catch {
-    // 실패 시 만료된 캐시라도 폴백해요.
-    return cached;
+    // 실패 시 만료된 캐시로 폴백하되, 너무 오래된 예보는 쓰지 않아요.
+    return cached != null && age != null && age >= 0 && age < MAX_STALE_MS ? cached : null;
   }
+}
+
+/**
+ * 최신 날씨를 받지 못해 만료된 캐시를 보여주는 중이라면, 받아온 지 몇 시간 지났는지 돌려줘요.
+ * 신선한 날씨면 null이에요. (화면의 "N시간 전 날씨예요" 안내용)
+ */
+export function staleHoursOf(weather: Weather, now: number = Date.now()): number | null {
+  const age = now - weather.fetchedAt;
+  if (age < CACHE_TTL_MS) {
+    return null;
+  }
+  return Math.max(1, Math.floor(age / (60 * 60 * 1000)));
 }

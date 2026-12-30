@@ -88,6 +88,25 @@ describe("<WeatherCard />", () => {
     expect(await screen.findByText("☔ 내일 비 올 확률 80%예요")).toBeInTheDocument();
   });
 
+  it("최신 날씨를 못 받아 저장된 날씨를 보여줄 때는 지난 시간을 알린다", async () => {
+    const cached = {
+      currentTemp: 27.6,
+      currentCode: 2,
+      daily: [
+        { date: "2026-08-18", weatherCode: 2, tempMax: 30.8, tempMin: 22.6, rainProbability: 6 },
+      ],
+      fetchedAt: Date.now() - 3 * 60 * 60 * 1000,
+    };
+    vi.mocked(Storage.getItem).mockImplementation(async (key: string) =>
+      key === "weather_JP_v1" ? JSON.stringify(cached) : null,
+    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+
+    renderCard();
+
+    expect(await screen.findByText("3시간 전 날씨예요 · Open-Meteo 제공")).toBeInTheDocument();
+  });
+
   it("날씨를 못 받아오면(캐시도 없음) 아무것도 그리지 않는다", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
 
