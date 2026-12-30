@@ -79,4 +79,78 @@ describe("useExchangeRate", () => {
     await waitFor(() => expect(result.current.error).toBe(true));
     expect(result.current.rates).toEqual({ JPY: 0.1 });
   });
+
+  describe("화면 복귀 시 재조회", () => {
+    function setVisibility(state: "visible" | "hidden") {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    }
+
+    it("화면에 돌아오면 로딩 표시 없이 환율을 다시 확인해 갱신한다", async () => {
+      fetchMock.mockResolvedValueOnce(resultOf());
+      const { result } = renderHook(() => useExchangeRate());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      fetchMock.mockResolvedValueOnce(resultOf({ rates: { JPY: 0.12 }, updatedAt: 5000 }));
+      setVisibility("visible");
+
+      expect(result.current.loading).toBe(false);
+      await waitFor(() => expect(result.current.rates).toEqual({ JPY: 0.12 }));
+      expect(result.current.updatedAt).toBe(5000);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("화면이 가려질 때는 다시 조회하지 않는다", async () => {
+      fetchMock.mockResolvedValue(resultOf());
+      const { result } = renderHook(() => useExchangeRate());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      setVisibility("hidden");
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("복귀 시 재조회가 실패해도 보여주던 환율과 상태를 그대로 둔다", async () => {
+      fetchMock.mockResolvedValueOnce(resultOf());
+      const { result } = renderHook(() => useExchangeRate());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      fetchMock.mockRejectedValueOnce(new Error("network"));
+      setVisibility("visible");
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(result.current.rates).toEqual({ JPY: 0.1 });
+      expect(result.current.error).toBe(false);
+      expect(result.current.loading).toBe(false);
+    });
+
+    it("이미 불러오는 중이면 겹쳐서 요청하지 않는다", async () => {
+      let resolveLoad!: (value: RatesResult) => void;
+      fetchMock.mockReturnValueOnce(
+        new Promise<RatesResult>((resolve) => {
+          resolveLoad = resolve;
+        }),
+      );
+      const { result } = renderHook(() => useExchangeRate());
+
+      setVisibility("visible");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => resolveLoad(resultOf()));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+    });
+
+    it("언마운트하면 더 이상 반응하지 않는다", async () => {
+      fetchMock.mockResolvedValue(resultOf());
+      const { result, unmount } = renderHook(() => useExchangeRate());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      unmount();
+      setVisibility("visible");
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
 });
