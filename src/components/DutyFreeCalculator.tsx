@@ -125,7 +125,7 @@ export function DutyFreeCalculator() {
         color={adaptive.grey400}
         style={{ display: "block", padding: "0 24px 10px" }}
       >
-        한국 입국 기본 면세 한도는 US$800이에요. 술 2병(2L)·담배 200개비·향수
+        한국 입국 기본 면세 한도는 US$800이에요. 술(2L·US$400 이하)·담배 200개비·향수
         100mL는 별도 한도예요. 여러 나라에서 산 금액과 국내 면세점에서 산 금액도 함께
         합산해요.
       </Text>
