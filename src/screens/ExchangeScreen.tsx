@@ -5,6 +5,7 @@ import { Top } from "@toss/tds-mobile";
 import { CountryHero } from "../components/CountryHero";
 import { CurrencyConverter } from "../components/CurrencyConverter";
 import { DutyFreeCalculator } from "../components/DutyFreeCalculator";
+import { ExchangeFeeCalculator } from "../components/ExchangeFeeCalculator";
 import { LocalPricePresets } from "../components/LocalPricePresets";
 import { RateTrend } from "../components/RateTrend";
 import { ShareButton } from "../components/ShareButton";
@@ -30,6 +31,8 @@ export function ExchangeScreen() {
       <CurrencyConverter />
       <div style={{ height: 12 }} />
       <RateTrend />
+      {/* 국가가 바뀌면 리마운트해요. 통화와 기본 수수료율이 나라마다 달라요. */}
+      <ExchangeFeeCalculator key={country.code} />
       <LocalPricePresets />
       {/* 국가가 바뀌면 리마운트해요. 팁 비율 프리셋이 나라마다 달라서(예: 미국 18% → 태국 10%)
           상태를 이어받으면 선택되지 않은 비율로 계산되는 문제가 있어요. */}
