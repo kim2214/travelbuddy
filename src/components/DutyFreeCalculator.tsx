@@ -4,7 +4,15 @@
 // 면세 한도는 입국 한 번에 적용되므로 여러 나라에서 산 금액을 한 목록에 모아 합산해요.
 // 내역은 Storage에 영속되고, 여행이 끝나면 전체 비우기로 비워요.
 
-import { Button, ProgressBar, Text, TextButton, TextField, useDialog } from "@toss/tds-mobile";
+import {
+  Button,
+  ProgressBar,
+  SegmentedControl,
+  Text,
+  TextButton,
+  TextField,
+  useDialog,
+} from "@toss/tds-mobile";
 import { adaptive } from "@toss/tds-colors";
 import { useMemo, useState, type CSSProperties } from "react";
 
@@ -20,6 +28,9 @@ import { SectionHeader } from "./SectionHeader";
 
 /** 통화 코드에 맞는 기호를 찾아요. 지원 목록에 없는 통화는 코드를 그대로 써요. */
 function symbolOf(currency: string): string {
+  if (currency === "KRW") {
+    return "₩";
+  }
   return COUNTRIES.find((c) => c.currency === currency)?.currencySymbol ?? `${currency} `;
 }
 
@@ -30,14 +41,20 @@ export function DutyFreeCalculator() {
   const { openConfirm } = useDialog();
   const [input, setInput] = useState("");
   // 여행지를 바꾸면 입력 통화가 달라지므로, 입력 중이던 금액은 비워요. (내역은 그대로 유지)
+  // 입력 통화. 기본은 여행지 통화지만, 국내 공항·시내 면세점에서 산 금액(달러·원화)도
+  // 같은 한도에 합산되므로 달러·원화로도 넣을 수 있어요.
+  const [inputCurrency, setInputCurrency] = useState(country.currency);
   const [inputCountryCode, setInputCountryCode] = useState(country.code);
   if (inputCountryCode !== country.code) {
     setInputCountryCode(country.code);
     setInput("");
+    setInputCurrency(country.currency);
   }
 
-  const cur = country.currency;
-  const sym = country.currencySymbol;
+  const cur = inputCurrency;
+  const sym = symbolOf(cur);
+  // 여행지 통화 · 달러 · 원화 (여행지 통화가 달러면 중복을 빼요)
+  const currencyOptions = [...new Set([country.currency, "USD", "KRW"])];
 
   const inputAmount = useMemo(() => parseAmount(input), [input]);
 
@@ -86,7 +103,7 @@ export function DutyFreeCalculator() {
       return;
     }
     addItem(inputAmount, cur);
-    logEvent("dutyfree_add", { country: country.code, amount: inputAmount });
+    logEvent("dutyfree_add", { country: country.code, currency: cur, amount: inputAmount });
     setInput("");
   };
 
@@ -109,10 +126,26 @@ export function DutyFreeCalculator() {
         style={{ display: "block", padding: "0 24px 10px" }}
       >
         한국 입국 기본 면세 한도는 US$800이에요. 술 2병(2L)·담배 200개비·향수
-        100mL는 별도 한도예요. 여러 나라에서 산 금액도 함께 합산해요.
+        100mL는 별도 한도예요. 여러 나라에서 산 금액과 국내 면세점에서 산 금액도 함께
+        합산해요.
       </Text>
 
       <div style={containerStyle}>
+        {/* 입력 통화 선택 */}
+        <SegmentedControl
+          value={cur}
+          onChange={(v) => {
+            setInputCurrency(v);
+            setInput("");
+          }}
+        >
+          {currencyOptions.map((code) => (
+            <SegmentedControl.Item key={code} value={code}>
+              {symbolOf(code).trim()} {code}
+            </SegmentedControl.Item>
+          ))}
+        </SegmentedControl>
+
         {/* 구매 금액 입력 */}
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
           <div style={{ flex: 1 }}>

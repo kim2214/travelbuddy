@@ -34,6 +34,15 @@ function jsonResponse(body: unknown, ok = true): Response {
 }
 
 beforeEach(() => {
+  // jsdom에는 ResizeObserver가 없어요. SegmentedControl이 사용하므로 폴리필해요.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.mocked(Storage.getItem).mockResolvedValue(null);
   vi.mocked(Storage.setItem).mockResolvedValue(undefined);
   vi.mocked(loadSelectedCountry).mockResolvedValue(null);
@@ -146,6 +155,30 @@ describe("<DutyFreeCalculator />", () => {
 
     expect(await screen.findByText("¥10,000")).toBeInTheDocument();
     expect(await screen.findByText(/남은 한도 \$725\.00/)).toBeInTheDocument();
+  });
+
+  it("국내 면세점 구매분처럼 달러·원화로도 추가할 수 있다", async () => {
+    renderCalculator();
+
+    await userEvent.click(await screen.findByRole("radio", { name: "$ USD" }));
+    await addAmount("100");
+    await userEvent.click(screen.getByRole("radio", { name: "₩ KRW" }));
+    // 133,333원 ≈ $100
+    await addAmount("133333");
+
+    expect(await screen.findByText("$100.00")).toBeInTheDocument();
+    expect(screen.getByText("₩133,333")).toBeInTheDocument();
+    expect(screen.getByText(/남은 한도 \$600\.00/)).toBeInTheDocument();
+    expect(Storage.setItem).toHaveBeenLastCalledWith(
+      "dutyfree_trip_v2",
+      JSON.stringify({
+        items: [
+          { id: "buy_0", amount: 100, currency: "USD" },
+          { id: "buy_1", amount: 133333, currency: "KRW" },
+        ],
+        nextSeq: 2,
+      }),
+    );
   });
 
   it("삭제하면 합계에서 빠진다", async () => {
