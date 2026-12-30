@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COUNTRIES } from "./countries";
+import { COUNTRIES, getPracticalInfo } from "./countries";
 import { WEATHER_CITY_BY_COUNTRY } from "./weatherCities";
 
 describe("WEATHER_CITY_BY_COUNTRY", () => {
@@ -14,6 +14,15 @@ describe("WEATHER_CITY_BY_COUNTRY", () => {
     const supported = new Set(COUNTRIES.map((c) => c.code));
     for (const code of Object.keys(WEATHER_CITY_BY_COUNTRY)) {
       expect(supported.has(code), code).toBe(true);
+    }
+  });
+
+  it("시차 기준 도시를 따로 표기하는 나라는 날씨도 같은 도시 기준이다", () => {
+    for (const country of COUNTRIES) {
+      const label = getPracticalInfo(country.code).timeZoneLabel;
+      if (label != null) {
+        expect(WEATHER_CITY_BY_COUNTRY[country.code].label, country.code).toBe(label);
+      }
     }
   });
 

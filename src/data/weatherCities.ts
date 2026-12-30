@@ -13,7 +13,8 @@ export const WEATHER_CITY_BY_COUNTRY: Record<string, WeatherCity> = {
   JP: { label: "도쿄", latitude: 35.68, longitude: 139.69 },
   TH: { label: "방콕", latitude: 13.76, longitude: 100.5 },
   VN: { label: "다낭", latitude: 16.05, longitude: 108.2 },
-  US: { label: "뉴욕", latitude: 40.71, longitude: -74.01 },
+  // 시차 기준 도시(countries.ts의 timeZoneLabel "LA")와 같은 도시로 맞춰요.
+  US: { label: "LA", latitude: 34.05, longitude: -118.24 },
   SG: { label: "싱가포르", latitude: 1.35, longitude: 103.82 },
   TW: { label: "타이베이", latitude: 25.03, longitude: 121.57 },
   PH: { label: "세부", latitude: 10.32, longitude: 123.9 },
