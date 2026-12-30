@@ -21,17 +21,20 @@ export interface UseDepartureDateResult {
 }
 
 export function useDepartureDate(countryCode: string): UseDepartureDateResult {
-  const [date, setDateState] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  // 날짜를 어느 국가의 것인지와 함께 들고 있어요. 국가가 바뀐 직후 렌더에서 이전 국가의
+  // 출발일이 잠깐 보이지 않도록, 국가가 일치하지 않으면 로딩 중으로 취급해요.
+  const [loaded, setLoaded] = useState<{ countryCode: string; date: string | null } | null>(
+    null,
+  );
+  const loading = loaded == null || loaded.countryCode !== countryCode;
+  const date = loading ? null : loaded.date;
 
   // 국가가 바뀌면 해당 국가의 출발일을 로드해요.
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    void loadDepartureDate(countryCode).then((loaded) => {
+    void loadDepartureDate(countryCode).then((next) => {
       if (active) {
-        setDateState(loaded);
-        setLoading(false);
+        setLoaded({ countryCode, date: next });
       }
     });
     return () => {
@@ -45,7 +48,7 @@ export function useDepartureDate(countryCode: string): UseDepartureDateResult {
       if (loading || parseDateString(next) == null) {
         return;
       }
-      setDateState(next);
+      setLoaded({ countryCode, date: next });
       void saveDepartureDate(countryCode, next);
     },
     [countryCode, loading],
@@ -55,7 +58,7 @@ export function useDepartureDate(countryCode: string): UseDepartureDateResult {
     if (loading) {
       return;
     }
-    setDateState(null);
+    setLoaded({ countryCode, date: null });
     void clearDepartureDate(countryCode);
   }, [countryCode, loading]);
 

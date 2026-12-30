@@ -130,4 +130,31 @@ describe("useChecklist", () => {
     expect(custom?.label).toBe("우산");
     expect(custom?.checked).toBe(true);
   });
+
+  it("국가가 바뀐 직후에도 이전 국가의 체크 상태를 보여주지 않는다", async () => {
+    getItem.mockImplementation(async (key: string) =>
+      key === "checklist_JP_v1"
+        ? JSON.stringify({ checkedIds: ["passport"], customItems: [], nextSeq: 0 })
+        : null,
+    );
+    const seen: { code: string; checked: number; loading: boolean }[] = [];
+    const { result, rerender } = renderHook(
+      ({ code }: { code: string }) => {
+        const value = useChecklist(code);
+        seen.push({ code, checked: value.checkedCount, loading: value.loading });
+        return value;
+      },
+      { initialProps: { code: "JP" } },
+    );
+    await waitFor(() => expect(result.current.checkedCount).toBe(1));
+
+    rerender({ code: "US" });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // 여권(passport)은 두 나라 공통 id라, 이전 상태가 새 나라에 적용되면 체크된 것으로 보여요.
+    const usRenders = seen.filter((s) => s.code === "US");
+    expect(usRenders.length).toBeGreaterThan(0);
+    expect(usRenders.every((s) => s.checked === 0)).toBe(true);
+    expect(usRenders[0].loading).toBe(true);
+  });
 });

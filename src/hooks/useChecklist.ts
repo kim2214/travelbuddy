@@ -35,17 +35,21 @@ const EMPTY_STATE: ChecklistState = { checkedIds: [], customItems: [], nextSeq: 
 
 export function useChecklist(countryCode: string): UseChecklistResult {
   const country = useMemo(() => getCountry(countryCode), [countryCode]);
-  const [state, setState] = useState<ChecklistState>(EMPTY_STATE);
-  const [loading, setLoading] = useState(true);
+  // 상태를 어느 국가의 것인지와 함께 들고 있어요. 국가가 바뀐 직후 렌더에서 이전 국가의
+  // 체크 상태가 새 국가 목록에 잠깐 적용되는 일(공통 항목 id가 같아 체크된 것처럼 보임)을
+  // 막기 위해, 국가가 일치하지 않으면 로딩 중(빈 상태)으로 취급해요.
+  const [loaded, setLoaded] = useState<{ countryCode: string; state: ChecklistState } | null>(
+    null,
+  );
+  const loading = loaded == null || loaded.countryCode !== countryCode;
+  const state = loading ? EMPTY_STATE : loaded.state;
 
   // 국가가 바뀌면 해당 국가 상태를 로드해요.
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    void loadChecklist(countryCode).then((loaded) => {
+    void loadChecklist(countryCode).then((next) => {
       if (active) {
-        setState(loaded);
-        setLoading(false);
+        setLoaded({ countryCode, state: next });
       }
     });
     return () => {
@@ -61,7 +65,7 @@ export function useChecklist(countryCode: string): UseChecklistResult {
       if (loading) {
         return;
       }
-      setState(next);
+      setLoaded({ countryCode, state: next });
       void saveChecklist(countryCode, next);
     },
     [countryCode, loading],
